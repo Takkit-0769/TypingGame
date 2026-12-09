@@ -112,6 +112,36 @@
   .tips{margin:12px 0 0;font-size:12px;line-height:1.8;color:var(--muted)}
   .tips b{color:#d8e2ec}
   .foot{margin-top:18px;text-align:center;font-size:11px;color:#657585}
+  /* 触屏虚拟键盘：仅触摸设备显示 */
+  .touch-pad{display:none}
+  body.is-touch .touch-pad{
+    display:block;margin-top:14px;background:#232a31;border:3px solid #000;
+    box-shadow:5px 5px 0 rgba(0,0,0,.35);padding:10px 8px 12px;
+  }
+  .tp-title{font-size:11px;color:#9fb3c8;margin-bottom:8px;text-align:center;letter-spacing:1px}
+  .tp-rows{display:flex;flex-direction:column;gap:6px;align-items:center}
+  .tp-row{display:flex;gap:5px;flex-wrap:wrap;justify-content:center}
+  .tp-key{
+    min-width:30px;height:38px;padding:0 6px;display:flex;align-items:center;justify-content:center;
+    background:#4a4a4a;border:2px solid #0f0f0f;
+    box-shadow:inset -2px -2px 0 #262626, 2px 2px 0 #000;
+    color:#e8e8e8;font-family:inherit;font-size:15px;font-weight:bold;
+    user-select:none;-webkit-user-select:none;
+    touch-action:manipulation;-webkit-tap-highlight-color:transparent;
+  }
+  .tp-key.target{
+    background:var(--gold);color:#161616;border-color:#fff0b8;
+    box-shadow:0 0 0 2px rgba(242,201,76,.35), 2px 2px 0 #000;
+    transform:translateY(2px);
+  }
+  .tp-key:active{background:var(--green);color:#fff;transform:translateY(2px);box-shadow:inset -1px -1px 0 #1c4a1c, 1px 1px 0 #000}
+  @media (max-width:520px){
+    body{padding:12px 8px 30px}
+    .tp-key{min-width:27px;height:36px;font-size:14px;padding:0 4px}
+    .tp-row{gap:4px}
+    .header{margin-bottom:10px}
+    .selection{grid-template-columns:1fr}
+  }
 </style>
 </head>
 <body>
@@ -121,7 +151,7 @@
       <h1>像素打字赛车</h1>
       <div class="sub">PIXEL TYPE RACER · 按对按键，小车前进，冲向终点！</div>
     </div>
-    <div class="sub">单文件离线运行<br>无需安装 · 发给对方即可玩</div>
+    <div class="sub">单文件离线运行<br>无需安装 · 手机 / 电脑都能玩</div>
   </div>
 
   <div class="stage">
@@ -132,6 +162,11 @@
     <span class="endcap">START</span>
     <div class="bar"><div class="bar-fill" id="barFill"></div><div class="bar-text" id="barText">0 / 240 m</div></div>
     <span class="endcap">FINISH</span>
+  </div>
+
+  <div class="touch-pad" id="touchPad">
+    <div class="tp-title">▌触屏键盘 · 点按高亮按键，赛车前进</div>
+    <div class="tp-rows" id="touchRows"></div>
   </div>
 
   <div class="selection">
@@ -175,6 +210,7 @@
     <div class="hint" id="hint">等待开始…<small>绿色为基准键位行，黄色为当前目标键</small></div>
     <p class="tips">
       <b>玩法：</b>看画面下方的按键条 → 按顺序按完当前整排 → 自动生成新的一排。每按对一个键小车前进 8 米；每排前期 4 个、中期 5 个、后期 6 个，最后 240 米恰好在整排末尾冲线。按错只会原地抖动，不扣距离、不会失败。<br>
+      <b>手机玩法：</b>用手机打开时会自动显示触屏键盘，点按黄色高亮的按键即可让赛车前进，无需物理键盘。<br>
       <b>自定义：</b>上方可以切换 4 条赛道和 4 种赛车，不同组合会保存在本机浏览器。<br>
       <b>音乐：</b>内置原创 8-bit 芯片风格背景乐，可用「音乐」按钮开关。<br>
       <b>快捷键：</b>Enter 开始 / 暂停后继续 / 再来一局；Esc 暂停。每按对一次前进 8 米，到达 240 米冲线。
@@ -271,6 +307,7 @@
     mapButtons: document.getElementById('mapButtons'),
     carButtons: document.getElementById('carButtons'),
     keyboard: document.getElementById('keyboard'),
+    touchRows: document.getElementById('touchRows'),
     hint: document.getElementById('hint'),
     primary: document.getElementById('primaryBtn'),
     restart: document.getElementById('restartBtn'),
@@ -317,6 +354,41 @@
   };
 
   var keyEls = [];
+  var touchKeyEls = [];
+
+  // 触摸设备显示虚拟键盘（微信内置浏览器 / 手机浏览器均支持）
+  var isTouch = ('ontouchstart' in window) || navigator.maxTouchPoints > 0 ||
+                /[?&]touch=1/.test(location.search);
+  if(isTouch) document.body.classList.add('is-touch');
+
+  // 虚拟键盘按当前练习模式生成对应按键行
+  var TOUCH_ROWS = {
+    letters: [KB_ROWS[1], KB_ROWS[2], KB_ROWS[3]],
+    numbers: [KB_ROWS[0]],
+    mixed:   [KB_ROWS[0], KB_ROWS[1], KB_ROWS[2], KB_ROWS[3]],
+    full:    KB_ROWS
+  };
+
+  function buildTouchPad(){
+    el.touchRows.innerHTML = '';
+    touchKeyEls = [];
+    (TOUCH_ROWS[state.mode] || KB_ROWS).forEach(function(row){
+      var line = document.createElement('div');
+      line.className = 'tp-row';
+      row.forEach(function(k){
+        var b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'tp-key';
+        b.textContent = k;
+        b.dataset.key = k;
+        b.addEventListener('click', function(){ handleKey(k); });
+        line.appendChild(b);
+        touchKeyEls.push(b);
+      });
+      el.touchRows.appendChild(line);
+    });
+    updateKeyboard();
+  }
 
   /* ---------- 键盘提示面板 ---------- */
   KB_ROWS.forEach(function(row){
@@ -342,6 +414,9 @@
     MODES[state.mode].keys.forEach(function(k){ allowed[k] = true; });
     keyEls.forEach(function(node){
       node.classList.toggle('dim', !allowed[node.dataset.key]);
+      node.classList.toggle('target', node.dataset.key === state.current);
+    });
+    touchKeyEls.forEach(function(node){
       node.classList.toggle('target', node.dataset.key === state.current);
     });
     if(state.current){
@@ -485,7 +560,7 @@
     state.railShift = 0;
     state.pulse = 0;
     state.particles = [];
-    updateKeyboard();
+    buildTouchPad();
     updateButtons();
   }
 
@@ -676,6 +751,13 @@
   }
 
   /* ---------- 输入 ---------- */
+  // 物理键盘与触屏虚拟键盘共用同一套判定逻辑
+  function handleKey(k){
+    if(state.phase !== 'playing') return;
+    if(k === state.current) correctHit();
+    else wrongHit();
+  }
+
   document.addEventListener('keydown', function(e){
     if(e.key === 'Enter'){
       e.preventDefault();
@@ -693,8 +775,7 @@
     if(e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
     var k = e.key.toUpperCase();
     e.preventDefault();
-    if(k === state.current) correctHit();
-    else wrongHit();
+    handleKey(k);
   });
 
   function bindChoice(container, attr, key){
@@ -1334,7 +1415,7 @@
     requestAnimationFrame(loop);
   }
 
-  updateKeyboard();
+  buildTouchPad();
   updateButtons();
   requestAnimationFrame(function(ts){ state.lastTs = ts; loop(ts); });
 })();
