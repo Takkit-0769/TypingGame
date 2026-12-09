@@ -1,0 +1,1343 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>像素打字赛车 · Pixel Type Racer</title>
+<style>
+  :root{
+    --gold:#f2c94c;
+    --gold-dark:#c9a32f;
+    --green:#5d9b3b;
+    --muted:#93a4b5;
+    --panel:#20262d;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0;
+    min-height:100vh;
+    background-color:#151a20;
+    background-image:
+      linear-gradient(rgba(255,255,255,.025) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255,255,255,.025) 1px, transparent 1px);
+    background-size:16px 16px;
+    color:#f5f5f5;
+    font-family:"Courier New", Consolas, monospace;
+    padding:24px 16px 40px;
+  }
+  .wrap{max-width:980px;margin:0 auto}
+  .header{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:14px}
+  h1{
+    margin:0;
+    font-size:clamp(22px,4vw,38px);
+    letter-spacing:1px;
+    color:var(--gold);
+    text-shadow:3px 3px 0 #000, 6px 6px 0 rgba(0,0,0,.28);
+  }
+  .sub{font-size:12px;color:#9fb3c8;line-height:1.7}
+  .stage{
+    border:4px solid #000;
+    box-shadow:0 0 0 4px #555, 9px 9px 0 rgba(0,0,0,.38);
+    background:#000;
+  }
+  canvas{
+    display:block;
+    width:100%;
+    height:auto;
+    aspect-ratio:16/9;
+    image-rendering:auto;
+    background:#79c0ff;
+  }
+  .progress-wrap{display:flex;align-items:center;gap:10px;margin-top:16px}
+  .bar{
+    flex:1;height:20px;background:#0f1216;border:3px solid #000;
+    box-shadow:inset 0 0 0 2px #3a3a3a;position:relative;overflow:hidden;
+  }
+  .bar-fill{
+    height:100%;width:0%;
+    background:repeating-linear-gradient(90deg,var(--gold) 0 10px,var(--gold-dark) 10px 20px);
+    transition:width .16s linear;
+  }
+  .bar-text{
+    position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+    font-size:10px;font-weight:bold;color:#111;text-shadow:1px 1px 0 rgba(255,255,255,.4);
+  }
+  .endcap{font-size:10px;font-weight:bold;color:#9fb3c8;letter-spacing:1px;white-space:nowrap}
+  .selection{display:grid;grid-template-columns:repeat(auto-fit,minmax(330px,1fr));gap:12px;margin-top:14px}
+  .sel-group{
+    background:var(--panel);border:3px solid #000;
+    box-shadow:5px 5px 0 rgba(0,0,0,.35);padding:10px 12px;
+  }
+  .sel-label{display:block;font-size:11px;color:#9fb3c8;margin-bottom:8px;letter-spacing:1px}
+  .sel-buttons{display:flex;flex-wrap:wrap;gap:6px}
+  button{
+    font-family:inherit;font-weight:bold;font-size:11px;
+    color:#fff;background:#3a3a3a;
+    border:3px solid #0f0f0f;
+    box-shadow:inset -3px -3px 0 #202020, 3px 3px 0 #000;
+    padding:7px 10px;cursor:pointer;
+    transition:transform .06s ease, filter .1s ease;
+  }
+  button:hover{filter:brightness(1.18);transform:translate(-1px,-1px)}
+  button:active{transform:translate(2px,2px);box-shadow:inset -1px -1px 0 #202020, 1px 1px 0 #000}
+  button.primary{background:var(--gold);color:#181818;box-shadow:inset -3px -3px 0 var(--gold-dark), 3px 3px 0 #000}
+  button.active{background:var(--green);color:#fff}
+  button.ghost{background:#2b3138}
+  .controls{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:14px}
+  .modes{display:flex;flex-wrap:wrap;gap:8px}
+  .sep{width:1px;height:30px;background:#444;margin:0 4px}
+  .panel{
+    margin-top:16px;background:var(--panel);border:3px solid #000;
+    box-shadow:6px 6px 0 rgba(0,0,0,.35);padding:14px;
+  }
+  .panel h2{margin:0 0 10px;font-size:13px;color:#cfd8e3;letter-spacing:1px}
+  .keyboard{display:flex;flex-direction:column;gap:5px;align-items:center}
+  .krow{display:flex;gap:5px;flex-wrap:wrap;justify-content:center}
+  .key{
+    width:clamp(26px,3.5vw,38px);height:clamp(28px,3.8vw,40px);
+    display:flex;align-items:center;justify-content:center;
+    background:#4a4a4a;border:2px solid #101010;
+    box-shadow:inset -2px -2px 0 #2b2b2b;
+    color:#e8e8e8;font-size:clamp(11px,1.5vw,14px);font-weight:bold;
+    user-select:none;
+  }
+  .key.home{background:#3f5a3a}
+  .key.dim{opacity:.22}
+  .key.target{
+    background:var(--gold);color:#161616;border-color:#fff0b8;
+    box-shadow:none;transform:translateY(2px);
+  }
+  .hint{margin-top:12px;font-size:14px;font-weight:bold;color:var(--gold);text-align:center}
+  .hint small{display:block;margin-top:5px;font-size:11px;font-weight:normal;color:var(--muted)}
+  .tips{margin:12px 0 0;font-size:12px;line-height:1.8;color:var(--muted)}
+  .tips b{color:#d8e2ec}
+  .foot{margin-top:18px;text-align:center;font-size:11px;color:#657585}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="header">
+    <div>
+      <h1>像素打字赛车</h1>
+      <div class="sub">PIXEL TYPE RACER · 按对按键，小车前进，冲向终点！</div>
+    </div>
+    <div class="sub">单文件离线运行<br>无需安装 · 发给对方即可玩</div>
+  </div>
+
+  <div class="stage">
+    <canvas id="game" width="960" height="540" aria-label="像素打字赛车游戏画面"></canvas>
+  </div>
+
+  <div class="progress-wrap">
+    <span class="endcap">START</span>
+    <div class="bar"><div class="bar-fill" id="barFill"></div><div class="bar-text" id="barText">0 / 240 m</div></div>
+    <span class="endcap">FINISH</span>
+  </div>
+
+  <div class="selection">
+    <div class="sel-group">
+      <span class="sel-label">选择赛道地图</span>
+      <div class="sel-buttons" id="mapButtons">
+        <button type="button" data-map="grass" class="active">草原公路</button>
+        <button type="button" data-map="beach">阳光沙滩</button>
+        <button type="button" data-map="city">夜晚城市</button>
+        <button type="button" data-map="snow">雪山赛道</button>
+      </div>
+    </div>
+    <div class="sel-group">
+      <span class="sel-label">选择赛车</span>
+      <div class="sel-buttons" id="carButtons">
+        <button type="button" data-car="red" class="active">火焰红跑车</button>
+        <button type="button" data-car="blue">蓝色越野</button>
+        <button type="button" data-car="kart">绿色卡丁</button>
+        <button type="button" data-car="cyber">霓虹未来</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="controls">
+    <div class="modes" id="modes">
+      <button type="button" data-mode="letters" class="active">字母入门</button>
+      <button type="button" data-mode="numbers">数字练习</button>
+      <button type="button" data-mode="mixed">混合挑战</button>
+      <button type="button" data-mode="full">完整键盘</button>
+    </div>
+    <span class="sep"></span>
+    <button type="button" id="primaryBtn" class="primary">开始比赛</button>
+    <button type="button" id="restartBtn" class="ghost">重新开始</button>
+    <button type="button" id="soundBtn" class="ghost">音效：开</button>
+    <button type="button" id="musicBtn" class="ghost">音乐：开</button>
+  </div>
+
+  <div class="panel">
+    <h2>▌当前要按的键</h2>
+    <div class="keyboard" id="keyboard"></div>
+    <div class="hint" id="hint">等待开始…<small>绿色为基准键位行，黄色为当前目标键</small></div>
+    <p class="tips">
+      <b>玩法：</b>看画面下方的按键条 → 按顺序按完当前整排 → 自动生成新的一排。每按对一个键小车前进 8 米；每排前期 4 个、中期 5 个、后期 6 个，最后 240 米恰好在整排末尾冲线。按错只会原地抖动，不扣距离、不会失败。<br>
+      <b>自定义：</b>上方可以切换 4 条赛道和 4 种赛车，不同组合会保存在本机浏览器。<br>
+      <b>音乐：</b>内置原创 8-bit 芯片风格背景乐，可用「音乐」按钮开关。<br>
+      <b>快捷键：</b>Enter 开始 / 暂停后继续 / 再来一局；Esc 暂停。每按对一次前进 8 米，到达 240 米冲线。
+    </p>
+  </div>
+
+  <div class="foot">完全离线 · 无外部资源 · 成绩保存在本机浏览器</div>
+</div>
+
+<script>
+(function(){
+  'use strict';
+
+  var canvas = document.getElementById('game');
+  var ctx = canvas.getContext('2d');
+  ctx.imageSmoothingEnabled = false;
+
+  // 2 倍分辨率绘制，逻辑坐标仍为 480x270
+  var SCALE = 2;
+  ctx.setTransform(SCALE, 0, 0, SCALE, 0, 0);
+
+  var W = 480, H = 270, HORIZON = 78, BOTTOM = 242, FAR = 120;
+  var GOAL = 240, STEP = 8;
+
+  var LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
+  var DIGITS = '0123456789'.split('');
+  var SYMBOLS = ['-','=','[',']','\\',';',"'",',','.','/'];
+  var MODES = {
+    letters: {name:'字母入门', keys:LETTERS},
+    numbers: {name:'数字练习', keys:DIGITS},
+    mixed:   {name:'混合挑战', keys:LETTERS.concat(DIGITS)},
+    full:    {name:'完整键盘', keys:LETTERS.concat(DIGITS, SYMBOLS)}
+  };
+
+  var MAPS = {
+    grass: {
+      name:'草原公路',
+      skyTop:'#79c0ff', skyBottom:'#a9d8ff', sun:'#fff2a8',
+      mountain:'#4f7fa8', mountainDark:'#3f6c91',
+      ground:'#6ab04c', groundDark:'#4f8c36',
+      road:'#4c4c4c', edge:'#d8d8d8', line:'#f2e35c'
+    },
+    beach: {
+      name:'阳光沙滩',
+      skyTop:'#55c4f2', skyBottom:'#b9e8ff', sun:'#fff4b8',
+      mountain:'#3fa7c4', mountainDark:'#2e8ba6',
+      ground:'#e6d29a', groundDark:'#cdb477',
+      road:'#58524a', edge:'#f2e2b6', line:'#fff0a8'
+    },
+    city: {
+      name:'夜晚城市',
+      skyTop:'#0d152b', skyBottom:'#263660', sun:'#f4f0c8',
+      mountain:'#1b2540', mountainDark:'#141b31',
+      ground:'#2c3138', groundDark:'#22262c',
+      road:'#343940', edge:'#95a9bd', line:'#f2c94c'
+    },
+    snow: {
+      name:'雪山赛道',
+      skyTop:'#9fd8f5', skyBottom:'#dcf1ff', sun:'#ffffff',
+      mountain:'#8fb8cf', mountainDark:'#78a2bb',
+      ground:'#eef6f8', groundDark:'#cfe3ea',
+      road:'#5c6672', edge:'#ffffff', line:'#f2e35c'
+    }
+  };
+
+  var CARS = {
+    red:   {name:'火焰红跑车'},
+    blue:  {name:'蓝色越野'},
+    kart:  {name:'绿色卡丁'},
+    cyber: {name:'霓虹未来'}
+  };
+
+  var FINGER = {
+    Q:'左手小指',A:'左手小指',Z:'左手小指',
+    W:'左手无名指',S:'左手无名指',X:'左手无名指',
+    E:'左手中指',D:'左手中指',C:'左手中指',
+    R:'左手食指',T:'左手食指',F:'左手食指',G:'左手食指',V:'左手食指',B:'左手食指',
+    Y:'右手食指',U:'右手食指',H:'右手食指',J:'右手食指',N:'右手食指',M:'右手食指',
+    I:'右手中指',K:'右手中指',O:'右手无名指',L:'右手无名指',P:'右手小指',
+    '1':'左手小指','2':'左手无名指','3':'左手中指','4':'左手食指','5':'左手食指',
+    '6':'右手食指','7':'右手食指','8':'右手中指','9':'右手无名指','0':'右手小指'
+  };
+
+  var KB_ROWS = [
+    ['1','2','3','4','5','6','7','8','9','0'],
+    ['Q','W','E','R','T','Y','U','I','O','P'],
+    ['A','S','D','F','G','H','J','K','L'],
+    ['Z','X','C','V','B','N','M'],
+    ['-','=','[',']','\\',';',"'",',','.','/']
+  ];
+
+  var el = {
+    modes: document.getElementById('modes'),
+    mapButtons: document.getElementById('mapButtons'),
+    carButtons: document.getElementById('carButtons'),
+    keyboard: document.getElementById('keyboard'),
+    hint: document.getElementById('hint'),
+    primary: document.getElementById('primaryBtn'),
+    restart: document.getElementById('restartBtn'),
+    sound: document.getElementById('soundBtn'),
+    music: document.getElementById('musicBtn'),
+    barFill: document.getElementById('barFill'),
+    barText: document.getElementById('barText')
+  };
+
+  var state = {
+    mode:'letters',
+    map:'grass',
+    car:'red',
+    phase:'menu',
+    distance:0,
+    visual:0,
+    combo:0,
+    maxCombo:0,
+    correct:0,
+    wrong:0,
+    row:[],
+    rowIndex:0,
+    oldRow:null,
+    current:null,
+    particles:[],
+    shake:0,
+    flash:0,
+    bob:0,
+    railShift:0,
+    pulse:0,
+    sound:true,
+    music:true,
+    musicTimer:null,
+    musicStep:0,
+    musicNextTime:0,
+    noiseBuffer:null,
+    startTime:0,
+    pauseStart:0,
+    pausedTotal:0,
+    elapsed:0,
+    newRecord:false,
+    lastTs:0,
+    audio:null
+  };
+
+  var keyEls = [];
+
+  /* ---------- 键盘提示面板 ---------- */
+  KB_ROWS.forEach(function(row){
+    var div = document.createElement('div');
+    div.className = 'krow';
+    row.forEach(function(k){
+      var s = document.createElement('span');
+      s.className = 'key' + (KB_ROWS[2].indexOf(k) >= 0 ? ' home' : '');
+      s.textContent = k;
+      s.dataset.key = k;
+      div.appendChild(s);
+      keyEls.push(s);
+    });
+    el.keyboard.appendChild(div);
+  });
+
+  function fingerOf(k){
+    return FINGER[k] || (state.mode === 'full' ? '右手小指 / 灵活切换' : '双手配合');
+  }
+
+  function updateKeyboard(){
+    var allowed = {};
+    MODES[state.mode].keys.forEach(function(k){ allowed[k] = true; });
+    keyEls.forEach(function(node){
+      node.classList.toggle('dim', !allowed[node.dataset.key]);
+      node.classList.toggle('target', node.dataset.key === state.current);
+    });
+    if(state.current){
+      el.hint.innerHTML = state.current + ' · ' + fingerOf(state.current) +
+        '<small>绿色为基准键位行，黄色为当前目标键</small>';
+    }else{
+      el.hint.innerHTML = '等待开始…<small>绿色为基准键位行，黄色为当前目标键</small>';
+    }
+  }
+
+  /* ---------- 游戏逻辑 ---------- */
+  function pickKey(){
+    var list = MODES[state.mode].keys;
+    return list[Math.floor(Math.random() * list.length)];
+  }
+
+  // 一次生成整排按键；同一排内不连续出现相同键
+  function generateRow(count){
+    var list = MODES[state.mode].keys;
+    var arr = [];
+    for(var i=0;i<count;i++){
+      var k, guard = 0;
+      do{
+        k = pickKey();
+        guard++;
+      }while(guard < 20 && list.length > 1 && (
+        (arr.length > 0 && k === arr[arr.length-1]) ||
+        (i === 0 && k === state.current)
+      ));
+      arr.push(k);
+    }
+    return arr;
+  }
+
+  function startRow(){
+    state.row = generateRow(visibleKeyCount());
+    state.rowIndex = 0;
+    state.oldRow = null;
+    state.current = state.row[0];
+    state.railShift = 0;
+    state.pulse = 0;
+    updateKeyboard();
+  }
+
+  function playTime(){
+    if(state.phase === 'finished') return state.elapsed;
+    if(state.phase === 'paused') return state.pauseStart - state.startTime - state.pausedTotal;
+    return performance.now() - state.startTime - state.pausedTotal;
+  }
+
+  function accuracy(){
+    var total = state.correct + state.wrong;
+    return total ? Math.round(state.correct / total * 100) : 100;
+  }
+
+  function bestKey(){
+    return 'pixelTypeRacer.best.' + state.mode + '.' + state.map + '.' + state.car;
+  }
+
+  function getBest(){
+    try{
+      var raw = localStorage.getItem(bestKey());
+      return raw ? JSON.parse(raw) : null;
+    }catch(e){ return null; }
+  }
+
+  function saveBest(rec){
+    try{ localStorage.setItem(bestKey(), JSON.stringify(rec)); }
+    catch(e){}
+  }
+
+  function startGame(){
+    state.phase = 'playing';
+    state.distance = 0;
+    state.visual = 0;
+    state.combo = 0;
+    state.maxCombo = 0;
+    state.correct = 0;
+    state.wrong = 0;
+    state.particles = [];
+    state.row = [];
+    state.rowIndex = 0;
+    state.oldRow = null;
+    state.current = null;
+    state.shake = 0;
+    state.flash = 0;
+    state.bob = 0;
+    state.railShift = 0;
+    state.pulse = 0;
+    state.pausedTotal = 0;
+    state.elapsed = 0;
+    state.newRecord = false;
+    state.startTime = performance.now();
+    startRow();
+    startMusic();
+    updateButtons();
+  }
+
+  function finishGame(){
+    state.elapsed = playTime();
+    state.phase = 'finished';
+    var best = getBest();
+    if(!best || state.elapsed < best.time){
+      state.newRecord = true;
+      saveBest({time:state.elapsed, accuracy:accuracy()});
+    }
+    stopMusic();
+    if(state.sound) victoryJingle();
+    updateButtons();
+  }
+
+  function togglePause(){
+    if(state.phase === 'playing'){
+      state.pauseStart = performance.now();
+      state.phase = 'paused';
+      stopMusic();
+    }else if(state.phase === 'paused'){
+      state.pausedTotal += performance.now() - state.pauseStart;
+      state.phase = 'playing';
+      startMusic();
+    }
+    updateButtons();
+  }
+
+  function updateButtons(){
+    if(state.phase === 'playing') el.primary.textContent = '暂停';
+    else if(state.phase === 'paused') el.primary.textContent = '继续';
+    else if(state.phase === 'finished') el.primary.textContent = '再来一局';
+    else el.primary.textContent = '开始比赛';
+  }
+
+  function resetToMenu(){
+    state.phase = 'menu';
+    state.row = [];
+    state.rowIndex = 0;
+    state.oldRow = null;
+    state.current = null;
+    state.distance = 0;
+    state.visual = 0;
+    state.combo = 0;
+    state.railShift = 0;
+    state.pulse = 0;
+    state.particles = [];
+    updateKeyboard();
+    updateButtons();
+  }
+
+  function spawnParticles(x, y, color, n){
+    for(var i=0;i<n;i++){
+      var a = Math.random() * Math.PI * 2;
+      var sp = 40 + Math.random() * 110;
+      state.particles.push({
+        x:x, y:y,
+        vx:Math.cos(a)*sp,
+        vy:Math.sin(a)*sp - 40,
+        life:0.45 + Math.random()*0.35,
+        size:2 + Math.floor(Math.random()*3),
+        color:color
+      });
+    }
+  }
+
+  function spawnExhaust(){
+    for(var i=0;i<10;i++){
+      var side = Math.random() < 0.5 ? -1 : 1;
+      state.particles.push({
+        x:W/2 + side*28 + (Math.random()-0.5)*6,
+        y:BOTTOM - 6,
+        vx:(Math.random()-0.5)*28,
+        vy:30 + Math.random()*55,
+        life:0.28 + Math.random()*0.22,
+        size:2 + Math.floor(Math.random()*3),
+        color:Math.random()<0.5 ? '#dedede' : '#a8a8a8'
+      });
+    }
+  }
+
+  function correctHit(){
+    state.correct++;
+    state.combo++;
+    state.maxCombo = Math.max(state.maxCombo, state.combo);
+    state.distance = Math.min(GOAL, state.distance + STEP);
+    state.bob = 1;
+    state.pulse = 1;
+    spawnParticles(W/2, BOTTOM - 30, '#f2c94c', 10);
+    spawnExhaust();
+    beep(620 + Math.min(state.combo,12)*22, 0.07);
+
+    state.rowIndex++;
+    if(state.rowIndex >= state.row.length){
+      // 整排按完，才生成新的一排
+      state.oldRow = state.row.slice();
+      state.row = generateRow(visibleKeyCount());
+      state.rowIndex = 0;
+      state.railShift = 1;
+    }else{
+      state.railShift = 0;
+    }
+    state.current = state.row[state.rowIndex];
+    updateKeyboard();
+    if(state.distance >= GOAL) finishGame();
+  }
+
+  function wrongHit(){
+    state.wrong++;
+    state.combo = 0;
+    state.shake = 1;
+    state.flash = 1;
+    spawnParticles(W/2, BOTTOM - 18, '#e74c3c', 10);
+    beep(150, 0.12, 'sawtooth');
+  }
+
+  /* ---------- 音频：原创 8-bit 芯片背景乐 ---------- */
+  function ensureAudio(){
+    if(!state.audio){
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if(!AC) return null;
+      state.audio = new AC();
+    }
+    if(state.audio.state === 'suspended') state.audio.resume();
+    return state.audio;
+  }
+
+  function midiToFreq(n){ return 440 * Math.pow(2, (n - 69) / 12); }
+
+  // 原创轻快芯片曲（非任何现有游戏原曲），64 个十六分音符循环
+  var MELODY = [
+    76,79,84,79, 76,74,72,74, 76,79,81,79, 76,72,0,0,
+    77,81,84,81, 79,77,76,77, 79,84,83,81, 79,76,0,0,
+    72,76,79,76, 72,74,76,74, 72,76,81,79, 76,72,0,0,
+    74,77,81,77, 74,76,74,72, 71,74,79,77, 76,0,0,0
+  ];
+  var BASS = [
+    48,0,55,0, 48,0,55,0, 53,0,60,0, 53,0,60,0,
+    50,0,57,0, 50,0,57,0, 55,0,62,0, 55,0,62,0,
+    48,0,55,0, 48,0,55,0, 53,0,60,0, 53,0,60,0,
+    47,0,54,0, 50,0,57,0, 48,0,55,0, 48,0,0,0
+  ];
+
+  function scheduleTone(midi, time, dur, type, vol){
+    if(!midi || !state.audio) return;
+    var ac = state.audio;
+    var osc = ac.createOscillator();
+    var gain = ac.createGain();
+    osc.type = type || 'square';
+    osc.frequency.setValueAtTime(midiToFreq(midi), time);
+    gain.gain.setValueAtTime(0.0001, time);
+    gain.gain.exponentialRampToValueAtTime(vol, time + 0.008);
+    gain.gain.exponentialRampToValueAtTime(0.0001, time + dur);
+    osc.connect(gain);
+    gain.connect(ac.destination);
+    osc.start(time);
+    osc.stop(time + dur + 0.02);
+  }
+
+  function scheduleHat(time){
+    var ac = state.audio;
+    if(!ac) return;
+    if(!state.noiseBuffer){
+      var len = Math.floor(ac.sampleRate * 0.04);
+      state.noiseBuffer = ac.createBuffer(1, len, ac.sampleRate);
+      var data = state.noiseBuffer.getChannelData(0);
+      for(var i=0;i<len;i++) data[i] = Math.random()*2 - 1;
+    }
+    var src = ac.createBufferSource();
+    src.buffer = state.noiseBuffer;
+    var filter = ac.createBiquadFilter();
+    filter.type = 'highpass';
+    filter.frequency.value = 6000;
+    var gain = ac.createGain();
+    gain.gain.setValueAtTime(0.016, time);
+    gain.gain.exponentialRampToValueAtTime(0.0001, time + 0.03);
+    src.connect(filter);
+    filter.connect(gain);
+    gain.connect(ac.destination);
+    src.start(time);
+  }
+
+  function startMusic(){
+    if(!state.music || state.musicTimer) return;
+    var ac = ensureAudio();
+    if(!ac) return;
+    var stepDur = 0.18;
+    state.musicNextTime = ac.currentTime + 0.05;
+    state.musicStep = 0;
+    state.musicTimer = setInterval(function(){
+      while(state.musicNextTime < ac.currentTime + 0.12){
+        var i = state.musicStep % MELODY.length;
+        scheduleTone(MELODY[i], state.musicNextTime, stepDur*0.85, 'square', 0.05);
+        scheduleTone(BASS[i], state.musicNextTime, stepDur*1.7, 'triangle', 0.045);
+        if(i % 2 === 1) scheduleHat(state.musicNextTime);
+        state.musicNextTime += stepDur;
+        state.musicStep++;
+      }
+    }, 40);
+  }
+
+  function stopMusic(){
+    if(state.musicTimer){
+      clearInterval(state.musicTimer);
+      state.musicTimer = null;
+    }
+  }
+
+  function victoryJingle(){
+    var ac = ensureAudio();
+    if(!ac) return;
+    var t = ac.currentTime;
+    [72,76,79,84].forEach(function(n,i){
+      scheduleTone(n, t + i*0.11, 0.16, 'square', 0.06);
+    });
+  }
+
+  function beep(freq, dur, type){
+    if(!state.sound) return;
+    try{
+      var ac = ensureAudio();
+      if(!ac) return;
+      var t = ac.currentTime;
+      var osc = ac.createOscillator();
+      var gain = ac.createGain();
+      osc.type = type || 'square';
+      osc.frequency.setValueAtTime(freq, t);
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.exponentialRampToValueAtTime(0.09, t + 0.01);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      osc.connect(gain);
+      gain.connect(ac.destination);
+      osc.start(t);
+      osc.stop(t + dur + 0.02);
+    }catch(e){}
+  }
+
+  /* ---------- 输入 ---------- */
+  document.addEventListener('keydown', function(e){
+    if(e.key === 'Enter'){
+      e.preventDefault();
+      if(state.phase === 'playing') return;
+      if(state.phase === 'paused') togglePause();
+      else startGame();
+      return;
+    }
+    if(e.key === 'Escape'){
+      e.preventDefault();
+      togglePause();
+      return;
+    }
+    if(state.phase !== 'playing') return;
+    if(e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+    var k = e.key.toUpperCase();
+    e.preventDefault();
+    if(k === state.current) correctHit();
+    else wrongHit();
+  });
+
+  function bindChoice(container, attr, key){
+    container.addEventListener('click', function(e){
+      var btn = e.target.closest('button[' + attr + ']');
+      if(!btn) return;
+      state[key] = btn.getAttribute(attr);
+      Array.prototype.forEach.call(container.querySelectorAll('button'), function(b){
+        b.classList.toggle('active', b === btn);
+      });
+      resetToMenu();
+    });
+  }
+
+  bindChoice(el.modes, 'data-mode', 'mode');
+  bindChoice(el.mapButtons, 'data-map', 'map');
+  bindChoice(el.carButtons, 'data-car', 'car');
+
+  el.primary.addEventListener('click', function(){
+    if(state.phase === 'playing') togglePause();
+    else if(state.phase === 'paused') togglePause();
+    else startGame();
+  });
+
+  el.restart.addEventListener('click', startGame);
+
+  el.sound.addEventListener('click', function(){
+    state.sound = !state.sound;
+    el.sound.textContent = '音效：' + (state.sound ? '开' : '关');
+    if(state.sound) beep(660, 0.06);
+  });
+
+  el.music.addEventListener('click', function(){
+    state.music = !state.music;
+    el.music.textContent = '音乐：' + (state.music ? '开' : '关');
+    if(state.music) startMusic();
+    else stopMusic();
+  });
+
+  // 浏览器要求先有用户交互才能播放音频
+  function armMusic(){ startMusic(); }
+  document.addEventListener('keydown', armMusic, {once:true});
+  document.addEventListener('pointerdown', armMusic, {once:true});
+
+  /* ---------- 像素绘制工具 ---------- */
+  function r(n){ return Math.round(n); }
+  function roadWidth(t){
+    var p = Math.max(0, Math.min(1, t / FAR));
+    return 34 + 226 * (1 - p);
+  }
+  function yAt(t){
+    return BOTTOM - (Math.max(0, Math.min(FAR, t)) / FAR) * (BOTTOM - HORIZON);
+  }
+  function rect(x, y, w, h, color){
+    ctx.fillStyle = color;
+    ctx.fillRect(r(x), r(y), Math.max(1, r(w)), Math.max(1, r(h)));
+  }
+  function text(str, x, y, size, color, align){
+    ctx.font = 'bold ' + size + 'px "Courier New", monospace';
+    ctx.textAlign = align || 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = 'rgba(0,0,0,.6)';
+    ctx.fillText(str, r(x)+2, r(y)+2);
+    ctx.fillStyle = color;
+    ctx.fillText(str, r(x), r(y));
+  }
+  function label(str, x, y, size, color, align){
+    ctx.font = 'bold ' + size + 'px "Courier New", monospace';
+    ctx.textAlign = align || 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = color;
+    ctx.fillText(str, r(x), r(y));
+  }
+
+  /* ---------- 天空与远景 ---------- */
+  function drawCloud(x, y, s){
+    var c1 = state.map === 'snow' ? '#f6fbff' : '#ffffff';
+    var c2 = state.map === 'snow' ? '#e2eef6' : '#f2f7fb';
+    var c3 = state.map === 'snow' ? '#cbdde9' : '#dbe8f2';
+    rect(x+8*s, y, 22*s, 7*s, c1);
+    rect(x, y+5*s, 40*s, 8*s, c2);
+    rect(x+12*s, y+11*s, 24*s, 5*s, c3);
+  }
+
+  function drawSky(){
+    var m = MAPS[state.map];
+    rect(0, 0, W, HORIZON, m.skyTop);
+    rect(0, HORIZON-16, W, 16, m.skyBottom);
+
+    if(state.map === 'city'){
+      for(var i=0;i<30;i++){
+        var sx = (i*71 + 13) % W;
+        var sy = (i*37 + 7) % (HORIZON - 18);
+        var ss = i % 3 === 0 ? 2 : 1;
+        rect(sx, sy, ss, ss, '#dfe8ff');
+      }
+      rect(392, 14, 26, 26, m.sun);
+      rect(398, 8, 14, 38, m.sun);
+      rect(386, 20, 38, 14, m.sun);
+      rect(401, 17, 5, 5, '#d8d2a8');
+      rect(407, 27, 3, 3, '#d8d2a8');
+      for(var b=0;b<10;b++){
+        var bx = b*52 - 12;
+        var bh = 16 + (b%4)*10;
+        rect(bx, HORIZON-bh, 44, bh, '#1b2540');
+        for(var wy=0;wy<Math.floor(bh/9);wy++){
+          for(var wx=0;wx<3;wx++){
+            if((b*7 + wy*3 + wx) % 4 !== 0){
+              rect(bx+6+wx*12, HORIZON-bh+5+wy*9, 5, 4, '#f2c94c');
+            }
+          }
+        }
+        if(b%3===0) rect(bx+20, HORIZON-bh-8, 2, 8, '#3a4a68');
+      }
+      return;
+    }
+
+    rect(392, 14, 28, 28, m.sun);
+    rect(398, 8, 16, 40, m.sun);
+    rect(386, 20, 40, 16, m.sun);
+    for(var c=0;c<5;c++){
+      var span = W + 90;
+      var x = ((c*127 - state.visual*0.09) % span + span) % span - 45;
+      drawCloud(x, 16 + (c%3)*15, 0.75 + (c%2)*0.35);
+    }
+
+    var base = HORIZON + 2;
+    for(var k=0;k<6;k++){
+      var mx = k*96 - 24;
+      var mh = 16 + (k%3)*7;
+      rect(mx, base-mh, 66, mh, m.mountain);
+      rect(mx+12, base-mh-9, 42, 9, m.mountain);
+      rect(mx+25, base-mh-17, 18, 8, m.mountain);
+      rect(mx+2, base-mh+4, 12, 6, m.mountainDark);
+      rect(mx+48, base-8, 14, 8, m.mountainDark);
+      if(state.map === 'snow'){
+        rect(mx+25, base-mh-17, 18, 4, '#ffffff');
+        rect(mx+12, base-mh-9, 42, 3, '#ffffff');
+      }
+    }
+
+    if(state.map === 'beach'){
+      rect(0, HORIZON-9, W, 9, '#3fa7c4');
+      rect(0, HORIZON-4, W, 4, '#63c4d8');
+    }
+  }
+
+  function drawGround(){
+    var m = MAPS[state.map];
+    rect(0, HORIZON, W, H-HORIZON, m.ground);
+    rect(0, HORIZON, W, 3, m.groundDark);
+
+    for(var i=0;i<14;i++){
+      var gx = (i*47 + 9) % W;
+      var gy = HORIZON + 14 + ((i*31) % (H-HORIZON-20));
+      if(state.map === 'grass'){
+        rect(gx, gy, 3, 6, '#4f8c36');
+        rect(gx+3, gy+3, 3, 4, '#4f8c36');
+      }else if(state.map === 'beach'){
+        rect(gx, gy, 4, 2, '#cdb477');
+        rect(gx+5, gy+3, 2, 2, '#f5e6bd');
+      }else if(state.map === 'snow'){
+        rect(gx, gy, 5, 2, '#d8eaf2');
+        rect(gx+2, gy+3, 3, 2, '#ffffff');
+      }else{
+        rect(gx, gy, 6, 1, '#20242a');
+      }
+    }
+  }
+
+  /* ---------- 路边景物：均高于赛车 ---------- */
+  function drawTree(x, y, s){
+    var trunk = Math.max(4, s*0.16);
+    rect(x-trunk/2, y-s*0.48, trunk, s*0.52, '#6b4423');
+    rect(x-trunk/2, y-s*0.18, trunk*1.4, s*0.08, '#5a3a1e');
+    rect(x-s*0.48, y-s*0.78, s*0.96, s*0.42, '#2f6b2f');
+    rect(x-s*0.38, y-s*1.08, s*0.76, s*0.40, '#3d8b3d');
+    rect(x-s*0.26, y-s*1.30, s*0.52, s*0.32, '#4fa54f');
+    rect(x-s*0.16, y-s*1.42, s*0.32, s*0.20, '#66c266');
+    rect(x-s*0.30, y-s*0.72, s*0.14, s*0.10, '#5ab85a');
+    rect(x+s*0.18, y-s*1.02, s*0.10, s*0.10, '#2c5f2c');
+  }
+
+  function drawPine(x, y, s){
+    var trunk = Math.max(4, s*0.14);
+    rect(x-trunk/2, y-s*0.34, trunk, s*0.38, '#6b4423');
+    var layers = [
+      {w:0.92, top:0.74, h:0.34},
+      {w:0.74, top:1.00, h:0.32},
+      {w:0.54, top:1.24, h:0.30}
+    ];
+    layers.forEach(function(L){
+      rect(x-s*L.w/2, y-s*L.top, s*L.w, s*L.h, '#245c3a');
+      rect(x-s*L.w/2, y-s*L.top, s*L.w, s*0.09, '#ffffff');
+      rect(x-s*L.w/2+s*0.08, y-s*L.top+s*0.14, s*0.12, s*0.08, '#2f7a4b');
+    });
+    rect(x-s*0.12, y-s*1.48, s*0.24, s*0.18, '#ffffff');
+  }
+
+  function drawPalm(x, y, s){
+    var topX = x + s*0.10;
+    var topY = y - s*1.08;
+    for(var i=0;i<7;i++){
+      rect(x + i*s*0.016 - s*0.055, y - i*s*0.155, s*0.11, s*0.17,
+        i%2 ? '#8b5a2b' : '#a06b35');
+    }
+    rect(topX-s*0.10, topY-s*0.08, s*0.20, s*0.18, '#2f6b2f');
+    var fronds = [
+      {dx:-0.50, dy:-0.10, w:0.44, h:0.10},
+      {dx: 0.50, dy:-0.10, w:0.44, h:0.10},
+      {dx:-0.40, dy: 0.08, w:0.40, h:0.10},
+      {dx: 0.40, dy: 0.08, w:0.40, h:0.10},
+      {dx:-0.24, dy:-0.22, w:0.30, h:0.09},
+      {dx: 0.24, dy:-0.22, w:0.30, h:0.09}
+    ];
+    fronds.forEach(function(f, idx){
+      var fx = f.dx < 0 ? topX + f.dx*s : topX;
+      rect(fx, topY + f.dy*s, f.w*s, f.h*s, idx%2 ? '#3d8b3d' : '#2f6b2f');
+    });
+    rect(topX-s*0.04, topY+s*0.05, s*0.08, s*0.08, '#c9a24a');
+  }
+
+  function drawBuilding(x, y, s, idx){
+    var w = s*0.72, h = s*1.65;
+    rect(x-w/2, y-h, w, h, '#1b2230');
+    rect(x-w/2, y-h, w, 5, '#33405a');
+    rect(x-w/2, y-3, w, 3, '#0f1420');
+    var rows = Math.max(1, Math.floor((h - 12) / 11));
+    for(var row=0;row<rows;row++){
+      for(var col=0;col<3;col++){
+        if((idx*5 + row*3 + col) % 4 !== 0){
+          rect(x-w/2+6+col*(w/3), y-h+8+row*11, 5, 5,
+            (row+col)%3===0 ? '#6fd6ff' : '#f2c94c');
+        }
+      }
+    }
+    if(idx%3===0){
+      rect(x-1, y-h-12, 2, 12, '#3a4a68');
+      rect(x-2, y-h-14, 4, 3, '#ff5a6e');
+    }
+  }
+
+  function drawStreetLamp(x, y, s){
+    rect(x-1, y-s, 3, s, '#4a5563');
+    rect(x-1, y-s, s*0.45, 3, '#4a5563');
+    rect(x+s*0.42, y-s+2, 7, 4, '#f2c94c');
+    rect(x+s*0.42, y-s+6, 7, 2, 'rgba(242,201,76,.28)');
+  }
+
+  function drawScenery(){
+    var k0 = Math.floor(state.visual / 22);
+    for(var k=k0; k<k0+8; k++){
+      var t = k*22 - state.visual;
+      if(t < 0 || t >= FAR) continue;
+      var depth = 1 - t / FAR;
+      var y = yAt(t);
+      var rw = roadWidth(t);
+      var side = (k % 2 === 0) ? -1 : 1;
+      var size = 18 + 62*depth;
+      var off = rw/2 + 15 + size*0.35;
+      var x = W/2 + side*off;
+
+      if(state.map === 'grass') drawTree(x, y, size);
+      else if(state.map === 'snow') drawPine(x, y, size);
+      else if(state.map === 'beach') drawPalm(x, y, size);
+      else{
+        drawBuilding(x, y, size, k);
+        drawStreetLamp(W/2 + side*(rw/2 + 7 + size*0.10), y, size*0.55);
+      }
+    }
+  }
+
+  /* ---------- 公路与终点 ---------- */
+  function drawRoad(){
+    var m = MAPS[state.map];
+    var bw = roadWidth(0), fw = roadWidth(FAR);
+    ctx.beginPath();
+    ctx.moveTo(r(W/2-bw/2), BOTTOM);
+    ctx.lineTo(r(W/2+bw/2), BOTTOM);
+    ctx.lineTo(r(W/2+fw/2), HORIZON);
+    ctx.lineTo(r(W/2-fw/2), HORIZON);
+    ctx.closePath();
+    ctx.fillStyle = m.road;
+    ctx.fill();
+
+    var k0 = Math.floor(state.visual / 12);
+    for(var k=k0; k<k0+12; k++){
+      var t = k*12 - state.visual;
+      if(t < 0 || t >= FAR) continue;
+      var y = yAt(t);
+      var s = 1 - t / FAR;
+      var dw = 2 + 9*s;
+      var dh = 1 + 7*s;
+      rect(W/2 - dw/2, y, dw, dh, m.line);
+    }
+
+    if(state.map === 'city'){
+      for(var i=0;i<7;i++){
+        var rt = ((i*19 - state.visual*0.6) % FAR + FAR) % FAR;
+        var ry = yAt(rt);
+        var rx = W/2 + ((i%2)?1:-1)*(18 + (i%3)*22);
+        rect(rx, ry, 2, 5, 'rgba(120,190,255,.25)');
+      }
+    }
+
+    ctx.beginPath();
+    ctx.moveTo(r(W/2-bw/2), BOTTOM);
+    ctx.lineTo(r(W/2-bw/2+5), BOTTOM);
+    ctx.lineTo(r(W/2-fw/2+1), HORIZON);
+    ctx.lineTo(r(W/2-fw/2), HORIZON);
+    ctx.closePath();
+    ctx.fillStyle = m.edge; ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(r(W/2+bw/2-5), BOTTOM);
+    ctx.lineTo(r(W/2+bw/2), BOTTOM);
+    ctx.lineTo(r(W/2+fw/2), HORIZON);
+    ctx.lineTo(r(W/2+fw/2-1), HORIZON);
+    ctx.closePath();
+    ctx.fillStyle = m.edge; ctx.fill();
+  }
+
+  function drawFinish(){
+    var remain = GOAL - state.visual;
+    if(remain < 0 || remain >= FAR) return;
+    var t = remain;
+    var y = yAt(t);
+    var w = roadWidth(t);
+    var h = Math.max(3, 11*(1-t/FAR));
+    var cols = 10;
+    for(var i=0;i<cols;i++){
+      rect(W/2-w/2 + i*w/cols, y, w/cols+1, h, i%2 ? '#f5f5f5' : '#1a1a1a');
+    }
+  }
+
+  /* ---------- 四种赛车：统一 F1 像素造型，仅配色与细节不同 ---------- */
+  function drawF1Base(cx, y, cfg){
+    var tread = Math.floor(performance.now()/120)%2;
+
+    rect(cx-60, y+18, 120, 9, 'rgba(0,0,0,.32)');
+
+    // 前轮（较小、靠上）
+    [-1,1].forEach(function(side){
+      var fx = side<0 ? cx-47 : cx+38;
+      rect(fx, y-36, 9, 20, '#111111');
+      rect(fx+2, y-34+tread*3, 5, 3, '#3d3d3d');
+      rect(fx+3, y-27, 3, 6, '#9aa0a6');
+    });
+
+    // 后轮（较大、靠下）
+    [-1,1].forEach(function(side){
+      var rx = side<0 ? cx-58 : cx+44;
+      rect(rx, y-14, 14, 34, '#0f0f0f');
+      rect(rx+2, y-11+tread*4, 10, 4, '#3a3a3a');
+      rect(rx+2, y+3-tread*4, 10, 4, '#3a3a3a');
+      rect(rx+4, y-1, 6, 12, '#aeb4b8');
+      rect(rx+5, y+1, 4, 8, '#6d7478');
+    });
+
+    // 悬挂连杆
+    rect(cx-44, y-24, 20, 3, '#2a2a2a');
+    rect(cx+24, y-24, 20, 3, '#2a2a2a');
+    rect(cx-48, y-7, 18, 3, '#2a2a2a');
+    rect(cx+30, y-7, 18, 3, '#2a2a2a');
+
+    // 前翼
+    rect(cx-38, y-41, 76, 5, '#1a1a1a');
+    rect(cx-38, y-41, 76, 2, cfg.bodyLight);
+    rect(cx-40, y-42, 7, 8, cfg.wing);
+    rect(cx+33, y-42, 7, 8, cfg.wing);
+
+    // 鼻锥
+    rect(cx-5, y-39, 10, 12, cfg.body);
+    rect(cx-7, y-30, 14, 10, cfg.body);
+    rect(cx-10, y-23, 20, 12, cfg.body);
+    rect(cx-13, y-14, 26, 15, cfg.bodyDark);
+    rect(cx-2, y-39, 4, 28, cfg.accent);
+
+    // 侧箱
+    rect(cx-40, y-22, 26, 22, '#141414');
+    rect(cx+14, y-22, 26, 22, '#141414');
+    rect(cx-38, y-20, 22, 12, cfg.bodyDark);
+    rect(cx+16, y-20, 22, 12, cfg.bodyDark);
+    rect(cx-36, y-18, 18, 3, cfg.accent);
+    rect(cx+18, y-18, 18, 3, cfg.accent);
+
+    // 座舱与头盔
+    rect(cx-13, y-28, 26, 18, '#101010');
+    rect(cx-10, y-26, 20, 14, cfg.body);
+    rect(cx-8, y-27, 16, 12, cfg.helmet);
+    rect(cx-6, y-24, 12, 4, cfg.visor);
+    rect(cx-4, y-23, 8, 2, '#8ec5ff');
+
+    // 尾翼
+    rect(cx-40, y+6, 80, 6, '#181818');
+    rect(cx-40, y+6, 80, 2, cfg.bodyLight);
+    rect(cx-42, y+4, 6, 12, cfg.wing);
+    rect(cx+36, y+4, 6, 12, cfg.wing);
+
+    // 尾灯与编号
+    rect(cx-18, y+2, 10, 4, '#ff4d4d');
+    rect(cx+8, y+2, 10, 4, '#ff4d4d');
+    rect(cx-6, y+2, 12, 4, '#e8e8e8');
+    label(cfg.number, cx, y-11, 8, cfg.bodyLight, 'center');
+  }
+
+  function drawCarRed(cx, y){
+    drawF1Base(cx, y, {
+      body:'#e74c3c', bodyLight:'#ff9b87', bodyDark:'#a92e24',
+      accent:'#ffffff', wing:'#e63946',
+      helmet:'#f5f5f5', visor:'#1c1c1c', number:'7'
+    });
+  }
+
+  function drawCarBlue(cx, y){
+    drawF1Base(cx, y, {
+      body:'#2f6fd0', bodyLight:'#8ec2ff', bodyDark:'#1d4f9e',
+      accent:'#ffffff', wing:'#2f6fd0',
+      helmet:'#f5f5f5', visor:'#14213a', number:'12'
+    });
+  }
+
+  function drawCarKart(cx, y){
+    drawF1Base(cx, y, {
+      body:'#2fbf47', bodyLight:'#8aec9a', bodyDark:'#1e8a32',
+      accent:'#f2c94c', wing:'#f2c94c',
+      helmet:'#ffd166', visor:'#1e4626', number:'K1'
+    });
+    // 简单修改：开放式防滚架
+    rect(cx-15, y-32, 4, 8, '#222222');
+    rect(cx+11, y-32, 4, 8, '#222222');
+    rect(cx-15, y-34, 30, 3, '#222222');
+  }
+
+  function drawCarCyber(cx, y){
+    drawF1Base(cx, y, {
+      body:'#6b3fa0', bodyLight:'#c79bff', bodyDark:'#3d2163',
+      accent:'#7ef0ff', wing:'#ff3fa4',
+      helmet:'#d8c8ff', visor:'#1a1030', number:'NX'
+    });
+    // 简单修改：底盘霓虹光
+    rect(cx-52, y+14, 104, 4, 'rgba(126,240,255,.35)');
+  }
+
+  function drawCar(){
+    var cx = W/2;
+    var bob = r(state.bob * 3);
+    var y = BOTTOM - 18 - bob;
+    if(state.car === 'blue') drawCarBlue(cx, y);
+    else if(state.car === 'kart') drawCarKart(cx, y);
+    else if(state.car === 'cyber') drawCarCyber(cx, y);
+    else drawCarRed(cx, y);
+  }
+
+  /* ---------- HUD、按键条与遮罩 ---------- */
+  function drawParticles(){
+    state.particles.forEach(function(p){
+      rect(p.x, p.y, p.size, p.size, p.color);
+    });
+  }
+
+  function drawHUD(){
+    rect(0, 0, W, 25, 'rgba(10,12,14,.78)');
+    rect(0, 24, W, 2, '#f2c94c');
+    var t = (state.phase === 'playing' || state.phase === 'paused') ? playTime()/1000 : state.elapsed/1000;
+    text('距离 ' + Math.round(state.distance) + '/' + GOAL + 'm', 8, 12, 10, '#ffffff', 'left');
+    text(state.combo > 1 ? '连击 x' + state.combo : '按对前进', W/2, 12, 10, '#f2c94c', 'center');
+    text('正确率 ' + accuracy() + '%  ' + t.toFixed(1) + 's', W-8, 12, 10, '#ffffff', 'right');
+  }
+
+  // 240m / 8m = 30 次正确按键；按 2排x4 + 2排x5 + 2排x6 分配，
+  // 最后一次按键恰好落在最后排末尾，避免整排未按完就冲线。
+  function visibleKeyCount(){
+    if(state.distance >= 144) return 6;
+    if(state.distance >= 64) return 5;
+    return 4;
+  }
+
+  function railStartX(count, step, bw){
+    var total = count*step - (step - bw);
+    return (W - total) / 2;
+  }
+
+  function drawRailRow(row, activeIndex, offset, isOld){
+    var step = 46, bw = 40, bh = 20, y = 246;
+    var startX = railStartX(row.length, step, bw) + offset;
+
+    for(var i=0;i<row.length;i++){
+      var k = row[i] || '·';
+      var x = startX + i*step;
+      var done = !isOld && i < activeIndex;
+      var isNow = !isOld && i === activeIndex;
+      var yOff = isNow ? -r(state.pulse*2) : 0;
+
+      rect(x, y+yOff, bw, bh,
+        isOld ? '#2b3036' : (done ? '#2f6b3a' : (isNow ? '#f2c94c' : '#3c4248')));
+      rect(x, y+yOff, bw, 3,
+        isOld ? '#3b4249' : (done ? '#7ac24d' : (isNow ? '#fff0b8' : '#5b636b')));
+      rect(x, y+yOff+bh-3, bw, 3,
+        isOld ? '#1d2227' : (done ? '#1f4d2a' : (isNow ? '#c9a32f' : '#262b30')));
+      ctx.strokeStyle = '#0e0e0e';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(r(x)+0.5, r(y+yOff)+0.5, bw-1, bh-1);
+
+      ctx.font = 'bold 12px "Courier New", monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = isOld ? '#7f8a94' :
+        (done ? '#d6f0d6' : (isNow ? '#161616' : '#e8e8e8'));
+      ctx.fillText(k, r(x+bw/2), r(y+yOff+bh/2)+1);
+
+      if(isNow){
+        rect(x+bw/2-3, y-7, 6, 4, '#f2c94c');
+        rect(x+bw/2-2, y-9, 4, 2, '#fff0b8');
+      }
+    }
+  }
+
+  function drawKeyRail(){
+    var y = 246, h = 22;
+    rect(0, y-3, W, h+6, '#141414');
+    rect(0, y-3, W, 2, '#f2c94c');
+    rect(0, y+h+1, W, 2, '#000000');
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, y-3, W, h+6);
+    ctx.clip();
+
+    if(state.railShift > 0 && state.oldRow){
+      drawRailRow(state.oldRow, -1, -state.railShift*46, true);
+      drawRailRow(state.row, state.rowIndex, state.railShift*46, false);
+    }else{
+      drawRailRow(state.row, state.rowIndex, 0, false);
+    }
+    ctx.restore();
+
+    text('按键顺序 →', 8, y+h/2, 8, '#9fb3c8', 'left');
+    if(state.row.length){
+      text('本排 ' + (state.rowIndex+1) + '/' + state.row.length,
+        W-8, y+h/2, 8, '#9fb3c8', 'right');
+    }else{
+      text('等待开始', W-8, y+h/2, 8, '#9fb3c8', 'right');
+    }
+  }
+
+  function drawPanel(x, y, w, h){
+    ctx.fillStyle = 'rgba(8,10,12,.85)';
+    ctx.fillRect(r(x), r(y), r(w), r(h));
+    ctx.strokeStyle = '#f2c94c';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(r(x)+1, r(y)+1, r(w)-2, r(h)-2);
+    ctx.strokeStyle = 'rgba(255,255,255,.12)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(r(x)+5, r(y)+5, r(w)-10, r(h)-10);
+  }
+
+  function drawOverlay(){
+    if(state.phase === 'playing') return;
+    if(state.phase === 'menu'){
+      drawPanel(60, 44, 360, 180);
+      text('像素打字赛车', W/2, 72, 20, '#f2c94c', 'center');
+      text('PIXEL TYPE RACER', W/2, 92, 9, '#9fb3c8', 'center');
+      text('模式：' + MODES[state.mode].name, W/2, 116, 10, '#ffffff', 'center');
+      text('赛道：' + MAPS[state.map].name + '   赛车：' + CARS[state.car].name,
+        W/2, 136, 10, '#d8e2ec', 'center');
+      text('看下方按键条 → 按完一排生成新一排', W/2, 158, 10, '#d8e2ec', 'center');
+      text('按 Enter 或点击「开始比赛」', W/2, 182, 11, '#7ac24d', 'center');
+      var best = getBest();
+      text('本机最佳：' + (best ? best.time.toFixed(1)+'s' : '—'), W/2, 206, 9, '#9fb3c8', 'center');
+    }else if(state.phase === 'paused'){
+      drawPanel(120, 84, 240, 100);
+      text('暂停中', W/2, 116, 20, '#f2c94c', 'center');
+      text('按 Enter 或点击「继续」', W/2, 150, 11, '#ffffff', 'center');
+    }else if(state.phase === 'finished'){
+      drawPanel(56, 34, 368, 202);
+      text('冲线成功！', W/2, 66, 20, '#f2c94c', 'center');
+      text('用时 ' + state.elapsed.toFixed(1) + 's    正确率 ' + accuracy() + '%',
+        W/2, 100, 11, '#ffffff', 'center');
+      text('最高连击 x' + state.maxCombo + '    按对 ' + state.correct + ' 次',
+        W/2, 124, 11, '#d8e2ec', 'center');
+      text(state.newRecord ? '★ 新纪录！★' : '继续挑战更快时间！',
+        W/2, 152, 12, state.newRecord ? '#7ac24d' : '#9fb3c8', 'center');
+      text('按 Enter 再来一局', W/2, 184, 11, '#f2c94c', 'center');
+    }
+  }
+
+  function draw(){
+    ctx.save();
+    if(state.shake > 0){
+      var mag = state.shake * 4;
+      ctx.translate(r((Math.random()-0.5)*mag), r((Math.random()-0.5)*mag));
+    }
+    drawSky();
+    drawGround();
+    drawRoad();
+    drawScenery();
+    drawFinish();
+    drawParticles();
+    drawCar();
+    drawKeyRail();
+    drawHUD();
+    ctx.restore();
+
+    if(state.flash > 0){
+      ctx.fillStyle = 'rgba(231,76,60,' + (state.flash*0.22).toFixed(3) + ')';
+      ctx.fillRect(0, 0, W, H);
+    }
+    drawOverlay();
+
+    var pct = Math.max(0, Math.min(100, state.distance / GOAL * 100));
+    el.barFill.style.width = pct.toFixed(1) + '%';
+    el.barText.textContent = Math.round(state.distance) + ' / ' + GOAL + ' m';
+  }
+
+  /* ---------- 主循环 ---------- */
+  function loop(ts){
+    var dt = Math.min(0.05, (ts - state.lastTs) / 1000 || 0);
+    state.lastTs = ts;
+
+    if(state.phase === 'menu') state.visual += dt * 3;
+    else state.visual += (state.distance - state.visual) * Math.min(1, dt*8);
+
+    state.bob = Math.max(0, state.bob - dt*3.5);
+    state.pulse = Math.max(0, state.pulse - dt*4.5);
+    state.railShift = Math.max(0, state.railShift - dt*4.5);
+    state.shake = Math.max(0, state.shake - dt*2.6);
+    state.flash = Math.max(0, state.flash - dt*3);
+    state.particles.forEach(function(p){
+      p.x += p.vx*dt;
+      p.y += p.vy*dt;
+      p.vy += 150*dt;
+      p.life -= dt;
+    });
+    state.particles = state.particles.filter(function(p){ return p.life > 0; });
+
+    draw();
+    requestAnimationFrame(loop);
+  }
+
+  updateKeyboard();
+  updateButtons();
+  requestAnimationFrame(function(ts){ state.lastTs = ts; loop(ts); });
+})();
+</script>
+</body>
+</html>
